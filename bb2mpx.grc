@@ -61,7 +61,7 @@ blocks:
   id: variable
   parameters:
     comment: ''
-    value: 192e3
+    value: 171e3
   states:
     bus_sink: false
     bus_source: false
@@ -82,23 +82,21 @@ blocks:
     rotation: 0
     state: enabled
 - name: ula
-  id: variable_band_pass_filter_taps
+  id: variable_low_pass_filter_taps
   parameters:
     beta: '6.76'
     comment: ''
+    cutoff_freq: 1000*deviation
     gain: '1.0'
-    high_cutoff_freq: 1000*deviation
-    low_cutoff_freq: -1000*deviation
     samp_rate: samp_rate
-    type: complex_band_pass
     value: ''
-    width: fil_trans
+    width: mpx_rate/2-1000*deviation
     win: window.WIN_HAMMING
   states:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [584, 44.0]
+    coordinate: [592, 52.0]
     rotation: 0
     state: enabled
 - name: analog_quadrature_demod_cf_0
@@ -257,29 +255,12 @@ blocks:
     label: FM deviation (+- kHz)
     short_id: D
     type: eng_float
-    value: '80'
+    value: '75'
   states:
     bus_sink: false
     bus_source: false
     bus_structure: null
     coordinate: [760, 184.0]
-    rotation: 0
-    state: enabled
-- name: fil_trans
-  id: parameter
-  parameters:
-    alias: ''
-    comment: ''
-    hide: none
-    label: Filter transition (Hz)
-    short_id: T
-    type: eng_float
-    value: '5000'
-  states:
-    bus_sink: false
-    bus_source: false
-    bus_structure: null
-    coordinate: [928, 48.0]
     rotation: 0
     state: enabled
 - name: freq_mhz
@@ -311,7 +292,7 @@ blocks:
     minoutbuf: '0'
     samp_rate: samp_rate
     taps: ula
-    type: ccc
+    type: ccf
   states:
     bus_sink: false
     bus_source: false

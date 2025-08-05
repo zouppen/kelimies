@@ -42,7 +42,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [232, 120.0]
+    coordinate: [232, 128.0]
     rotation: 0
     state: enabled
 - name: deci
@@ -66,7 +66,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [344, 120.0]
+    coordinate: [344, 128.0]
     rotation: 0
     state: enabled
 - name: samp_rate
@@ -96,7 +96,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [592, 52.0]
+    coordinate: [456, 44.0]
     rotation: 0
     state: enabled
 - name: analog_quadrature_demod_cf_0
@@ -112,7 +112,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [624, 472.0]
+    coordinate: [648, 464.0]
     rotation: 0
     state: enabled
 - name: blocks_complex_to_mag_0
@@ -203,7 +203,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [240, 256.0]
+    coordinate: [224, 256.0]
     rotation: 0
     state: enabled
 - name: blocks_skiphead_0
@@ -260,7 +260,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [760, 184.0]
+    coordinate: [792, 48.0]
     rotation: 0
     state: enabled
 - name: freq_mhz
@@ -277,7 +277,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [760, 48.0]
+    coordinate: [640, 48.0]
     rotation: 0
     state: enabled
 - name: freq_xlating_fir_filter_xxx_0
@@ -314,7 +314,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [760, 328.0]
+    coordinate: [792, 192.0]
     rotation: 0
     state: enabled
 - name: outfile
@@ -331,7 +331,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [920, 328.0]
+    coordinate: [960, 192.0]
     rotation: 0
     state: enabled
 - name: sigfile
@@ -348,7 +348,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [928, 184.0]
+    coordinate: [640, 192.0]
     rotation: 0
     state: enabled
 - name: skip
@@ -365,7 +365,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [920, 464.0]
+    coordinate: [960, 48.0]
     rotation: 0
     state: enabled
 - name: virtual_sink_0
@@ -391,7 +391,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [624, 376.0]
+    coordinate: [648, 384.0]
     rotation: 0
     state: enabled
 - name: virtual_sink_2
@@ -404,7 +404,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [800, 472.0]
+    coordinate: [832, 464.0]
     rotation: 0
     state: enabled
 - name: virtual_source_0

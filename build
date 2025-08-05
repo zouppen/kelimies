@@ -1,0 +1,3 @@
+#!/bin/sh -eu
+cd "$(dirname "$0")"
+grcc bb2mpx.grc

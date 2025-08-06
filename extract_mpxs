@@ -20,17 +20,15 @@ import math
 import pmt
 from gnuradio import gr
 from gnuradio.filter import firdes
-from gnuradio.fft import window
 import signal
 from argparse import ArgumentParser
 from gnuradio.eng_arg import eng_float, intx
 from gnuradio import eng_notation
 from gnuradio.filter import pfb
 import threading
-from itertools import chain
 
 
-class bb2mpx(gr.top_block):
+class bb2mpxs(gr.top_block):
 
     def __init__(self, deviation=75, infile='/tmp/test.sc16q11', outfile='/tmp/mpx-', sigfile='/tmp/sig-', skip=0.05, transition=10000):
         gr.top_block.__init__(self, "Baseband to MPX extactor", catch_exceptions=True)
@@ -61,24 +59,25 @@ class bb2mpx(gr.top_block):
 
         freq_shift = blocks.rotator_cc(2.0*math.pi*100e3/samp_rate)
         channelizer_even = pfb.channelizer_ccf(chans, chan_filter)
-        channelizer_odd = blocks.null_sink(gr.sizeof_gr_complex*1)
-#        channelizer_odd = pfb.channelizer_ccf(chans, chan_filter)
+        channelizer_odd = pfb.channelizer_ccf(chans, chan_filter)
 
-        for i in range(chans):
-            freq = chan_to_freq(i, 0)
-            if freq is None:
-                sink = blocks.null_sink(gr.sizeof_gr_complex*1)
-            else:
-                sink = mpx_sink(
-                    mpx_file=outfile+pretty_freq(freq)+".wav",
-                    sig_file=sigfile+pretty_freq(freq)+".wav",
-                    samp_rate=chan_rate,
-                    skip=skip,
-                )
-            self.connect((channelizer_even, i), (sink, 0))
+        # Connect channelizers
 
+        for offset, channelizer in [(0, channelizer_even), (-100e3, channelizer_odd)]:
+            for i in range(chans):
+                freq = chan_to_freq(i, offset)
+                if freq is None:
+                    sink = blocks.null_sink(gr.sizeof_gr_complex*1)
+                else:
+                    sink = mpx_sink(
+                        mpx_file=outfile+pretty_freq(freq)+".wav",
+                        sig_file=sigfile+pretty_freq(freq)+".wav",
+                        samp_rate=chan_rate,
+                        skip=skip,
+                    )
+                self.connect((channelizer, i), (sink, 0))
 
-        # Connections
+        # Regular connections
 
         self.connect((file_source, 0), (baseband_source, 0))
         self.connect((baseband_source, 0), (channelizer_even, 0))
@@ -150,10 +149,10 @@ def argument_parser():
     return parser
 
 
-def main(top_block_cls=bb2mpx, options=None):
+def main(options=None):
     if options is None:
         options = argument_parser().parse_args()
-    tb = top_block_cls(deviation=options.deviation, infile=options.infile, outfile=options.outfile, sigfile=options.sigfile, skip=options.skip, transition=options.transition)
+    tb = bb2mpxs(deviation=options.deviation, infile=options.infile, outfile=options.outfile, sigfile=options.sigfile, skip=options.skip, transition=options.transition)
 
     def sig_handler(sig=None, frame=None):
         tb.stop()

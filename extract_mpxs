@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+#
+# SPDX-License-Identifier: GPL-3.0
+#
+# GNU Radio Python Flow Graph
+# Title: Baseband to MPX extactor
+# Author: Joel Lehtonen
+# Description: Extracts MPX and signal strength of all broadcast FM channels
+# GNU Radio version: 3.10.11.0
+
+import os
+import sys
+sys.path.append(os.environ.get('GRC_HIER_PATH', os.path.expanduser('~/.grc_gnuradio')))
+
+from gnuradio import analog
+from gnuradio import blocks
+import math
+import pmt
+from gnuradio import gr
+from gnuradio.filter import firdes
+from gnuradio.fft import window
+import signal
+from argparse import ArgumentParser
+from gnuradio.eng_arg import eng_float, intx
+from gnuradio import eng_notation
+from gnuradio.filter import pfb
+import threading
+from itertools import chain
+
+
+class bb2mpx(gr.top_block):
+
+    def __init__(self, deviation=75, infile='/tmp/test.sc16q11', outfile='/tmp/mpx-', sigfile='/tmp/sig-', skip=0.05, transition=10000):
+        gr.top_block.__init__(self, "Baseband to MPX extactor", catch_exceptions=True)
+        self.flowgraph_started = threading.Event()
+
+        # Variables
+
+        chans = 128
+        chan_rate = 200000
+        samp_rate = chans*chan_rate
+        chan_filter = firdes.low_pass(1.0, samp_rate, 1000*deviation,transition)
+        center_freq = 97.8e6
+
+        # Blocks
+
+        def chan_to_freq(i, offset):
+            chan = (i + int(chans/2)) % chans - int(chans/2)
+            freq = chan_rate * chan + center_freq + offset
+
+            return None if (freq < 87.5e6 or freq > 108e6) else freq
+
+        def pretty_freq(freq):
+            return f"{freq/1e6:05.1f}"
+
+        file_source = blocks.file_source(gr.sizeof_short*2, infile, False, 0, 0)
+        file_source.set_begin_tag(pmt.PMT_NIL)
+        baseband_source = blocks.interleaved_short_to_complex(True, False,2048)
+
+        freq_shift = blocks.rotator_cc(2.0*math.pi*100e3/samp_rate)
+        channelizer_even = pfb.channelizer_ccf(chans, chan_filter)
+        channelizer_odd = blocks.null_sink(gr.sizeof_gr_complex*1)
+#        channelizer_odd = pfb.channelizer_ccf(chans, chan_filter)
+
+        for i in range(chans):
+            freq = chan_to_freq(i, 0)
+            if freq is None:
+                sink = blocks.null_sink(gr.sizeof_gr_complex*1)
+            else:
+                sink = mpx_sink(
+                    mpx_file=outfile+pretty_freq(freq)+".wav",
+                    sig_file=sigfile+pretty_freq(freq)+".wav",
+                    samp_rate=chan_rate,
+                    skip=skip,
+                )
+            self.connect((channelizer_even, i), (sink, 0))
+
+
+        # Connections
+
+        self.connect((file_source, 0), (baseband_source, 0))
+        self.connect((baseband_source, 0), (channelizer_even, 0))
+        self.connect((baseband_source, 0), (freq_shift, 0))
+        self.connect((freq_shift, 0), (channelizer_odd, 0))
+
+
+
+class mpx_sink(gr.hier_block2):
+    def __init__(self, mpx_file, samp_rate, sig_file, skip):
+        gr.hier_block2.__init__(
+            self, "MPX sink",
+                gr.io_signature(1, 1, gr.sizeof_gr_complex*1),
+                gr.io_signature(0, 0, 0),
+        )
+
+        # Blocks
+
+        sig_sink = blocks.wavfile_sink(
+            sig_file,
+            1,
+            samp_rate,
+            blocks.FORMAT_WAV,
+            blocks.FORMAT_PCM_16,
+            False
+            )
+        mpx_sink = blocks.wavfile_sink(
+            mpx_file,
+            1,
+            samp_rate,
+            blocks.FORMAT_WAV,
+            blocks.FORMAT_PCM_16,
+            False
+            )
+        skip_garbage = blocks.skiphead(gr.sizeof_gr_complex*1, int(skip*samp_rate))
+        to_mag = blocks.complex_to_mag(1)
+        fm_demod = analog.quadrature_demod_cf(1/math.pi)
+
+        # Connections
+
+        self.connect((fm_demod, 0), (mpx_sink, 0))
+        self.connect((to_mag, 0), (sig_sink, 0))
+        self.connect((skip_garbage, 0), (fm_demod, 0))
+        self.connect((skip_garbage, 0), (to_mag, 0))
+        self.connect((self, 0), (skip_garbage, 0))
+
+
+def argument_parser():
+    description = 'Extracts MPX and signal strength of all broadcast FM channels'
+    parser = ArgumentParser(description=description)
+    parser.add_argument(
+        "-D", "--deviation", dest="deviation", type=eng_float, default=eng_notation.num_to_str(float(75)),
+        help="Set FM deviation (+- kHz) [default=%(default)r]")
+    parser.add_argument(
+        "-i", "--infile", dest="infile", type=str, default='/tmp/test.sc16q11',
+        help="Set Input file name [default=%(default)r]")
+    parser.add_argument(
+        "-o", "--outfile", dest="outfile", type=str, default='/tmp/mpx-',
+        help="Set Output file prefix [default=%(default)r]")
+    parser.add_argument(
+        "-s", "--sigfile", dest="sigfile", type=str, default='/tmp/sig-',
+        help="Set Signal level file [default=%(default)r]")
+    parser.add_argument(
+        "-S", "--skip", dest="skip", type=eng_float, default=eng_notation.num_to_str(float(0.05)),
+        help="Set Skip after filter (sec) [default=%(default)r]")
+    parser.add_argument(
+        "-T", "--transition", dest="transition", type=eng_float, default=eng_notation.num_to_str(float(10000)),
+        help="Set Filter steepness (Hz) [default=%(default)r]")
+    return parser
+
+
+def main(top_block_cls=bb2mpx, options=None):
+    if options is None:
+        options = argument_parser().parse_args()
+    tb = top_block_cls(deviation=options.deviation, infile=options.infile, outfile=options.outfile, sigfile=options.sigfile, skip=options.skip, transition=options.transition)
+
+    def sig_handler(sig=None, frame=None):
+        tb.stop()
+        tb.wait()
+
+        sys.exit(0)
+
+    signal.signal(signal.SIGINT, sig_handler)
+    signal.signal(signal.SIGTERM, sig_handler)
+
+    tb.start()
+    tb.flowgraph_started.set()
+
+    tb.wait()
+
+
+if __name__ == '__main__':
+    main()

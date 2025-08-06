@@ -57,13 +57,13 @@ class bb2mpxs(gr.top_block):
         file_source.set_begin_tag(pmt.PMT_NIL)
         baseband_source = blocks.interleaved_short_to_complex(True, False,2048)
 
-        freq_shift = blocks.rotator_cc(2.0*math.pi*100e3/samp_rate)
+        freq_shift = blocks.rotator_cc(math.pi/chans)
         channelizer_even = pfb.channelizer_ccf(chans, chan_filter)
         channelizer_odd = pfb.channelizer_ccf(chans, chan_filter)
 
         # Connect channelizers
 
-        for offset, channelizer in [(0, channelizer_even), (-100e3, channelizer_odd)]:
+        for offset, channelizer in [(0, channelizer_even), (-chan_rate/2, channelizer_odd)]:
             for i in range(chans):
                 freq = chan_to_freq(i, offset)
                 if freq is None:

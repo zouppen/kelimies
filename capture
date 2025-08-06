@@ -1,0 +1,23 @@
+#!/bin/sh -eu
+#tmpdir=/tmp/tmp.ELufiyL2HL
+tmpdir="$(mktemp -d)"
+cap_script="$(realpath "$(dirname $0)/fm-capture.script")"
+mpx_script="$(realpath "$(dirname $0)/bb2mpx.py")"
+redsea=~/redsea/build/redsea
+
+echo "Using temporary directory $tmpdir"
+cd "$tmpdir"
+bladeRF-cli -s "$cap_script"
+
+#LC_ALL=C echo 101.4 | while read -r freq; do
+LC_ALL=C seq 87.5 0.1 108 | while read -r freq; do
+    echo "MPX @ $freq ..."
+    "$mpx_script" -F "$freq" -i baseband.sc16q11 -o "$freq.mpx.wav" -s "$freq.sig.wav"
+    # Signal strength
+    sox "$freq.sig.wav" -n stats 2>"$freq.stats"
+    rm "$freq.sig.wav"
+    # RDS
+    "$redsea" -f "$freq.mpx.wav" >"$freq.json"
+    rm "$freq.mpx.wav"
+done
+

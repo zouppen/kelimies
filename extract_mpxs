@@ -30,7 +30,7 @@ import threading
 
 class bb2mpxs(gr.top_block):
 
-    def __init__(self, deviation=75, infile='/tmp/test.sc16q11', outfile='/tmp/mpx-', sigfile='/tmp/sig-', skip=0.05, transition=10000):
+    def __init__(self, deviation, infile, outfile, sigfile, skip, transition):
         gr.top_block.__init__(self, "Baseband to MPX extactor", catch_exceptions=True)
         self.flowgraph_started = threading.Event()
 
@@ -132,13 +132,13 @@ def argument_parser():
         "-D", "--deviation", dest="deviation", type=eng_float, default=eng_notation.num_to_str(float(75)),
         help="Set FM deviation (+- kHz) [default=%(default)r]")
     parser.add_argument(
-        "-i", "--infile", dest="infile", type=str, default='/tmp/test.sc16q11',
+        "-i", "--infile", dest="infile", type=str, default='baseband.sc16q11',
         help="Set Input file name [default=%(default)r]")
     parser.add_argument(
-        "-o", "--outfile", dest="outfile", type=str, default='/tmp/mpx-',
+        "-o", "--outfile", dest="outfile", type=str, default='mpx-',
         help="Set Output file prefix [default=%(default)r]")
     parser.add_argument(
-        "-s", "--sigfile", dest="sigfile", type=str, default='/tmp/sig-',
+        "-s", "--sigfile", dest="sigfile", type=str, default='sig-',
         help="Set Signal level file [default=%(default)r]")
     parser.add_argument(
         "-S", "--skip", dest="skip", type=eng_float, default=eng_notation.num_to_str(float(0.05)),

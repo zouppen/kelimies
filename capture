@@ -1,23 +1,29 @@
 #!/bin/sh -eu
-#tmpdir=/tmp/tmp.ELufiyL2HL
 tmpdir="$(mktemp -d)"
 cap_script="$(realpath "$(dirname $0)/fm-capture.script")"
-mpx_script="$(realpath "$(dirname $0)/bb2mpx.py")"
+mpx_script="$(realpath "$(dirname $0)/extract_mpxs")"
 redsea=~/redsea/build/redsea
 
 echo "Using temporary directory $tmpdir"
 cd "$tmpdir"
+
+echo "Capturing from SDR..."
 bladeRF-cli -s "$cap_script"
 
-#LC_ALL=C echo 101.4 | while read -r freq; do
-LC_ALL=C seq 87.5 0.1 108 | while read -r freq; do
-    echo "MPX @ $freq ..."
-    "$mpx_script" -F "$freq" -i baseband.sc16q11 -o "$freq.mpx.wav" -s "$freq.sig.wav"
+echo "Extracting MPXs..."
+"$mpx_script"
+
+for sig in sig-*.wav; do
     # Signal strength
-    sox "$freq.sig.wav" -n stats 2>"$freq.stats"
-    rm "$freq.sig.wav"
+    echo "$sig"
+    sox "$sig" -n stats 2>"$(basename "$sig" .wav).stats"
+    rm "$sig"
+done
+
+for mpx in mpx-*.wav; do
     # RDS
-    "$redsea" -f "$freq.mpx.wav" >"$freq.json"
-    rm "$freq.mpx.wav"
+    echo "$mpx"
+    "$redsea" -f "$mpx" >"$(basename "$mpx" .wav).json"
+    rm "$mpx"
 done
 

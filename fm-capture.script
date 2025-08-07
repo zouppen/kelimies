@@ -1,8 +1,8 @@
-set frequency rx 97.75M
-set samplerate rx 24576k
+set frequency rx 97.8M
+set samplerate rx 25600k
 set bandwidth rx 21M
 set biastee rx1 off
 calibrate dc rx
-rx config file=/tmp/radiot-koe.sc16q11 format=bin n=500M
+rx config file=baseband.sc16q11 format=bin n=500M
 rx start
 rx wait

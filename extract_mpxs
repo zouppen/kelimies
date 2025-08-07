@@ -4,7 +4,6 @@
 #
 # SPDX-License-Identifier: GPL-3.0
 #
-# GNU Radio Python Flow Graph
 # Title: Baseband to MPX extactor
 # Author: Joel Lehtonen
 # Description: Extracts MPX and signal strength of all broadcast FM channels
@@ -19,16 +18,17 @@ import pmt
 import signal
 import sys
 import threading
+import mpx_sink
 
+class blk(gr.top_block):
 
-class bb2mpxs(gr.top_block):
-
-    def __init__(self, deviation, infile, outfile, sigfile, skip, transition):
+    def __init__(self, input_file, mpx_pat, sig_pat, deviation, skip, transition):
         gr.top_block.__init__(self, "Baseband to MPX extactor", catch_exceptions=True)
         self.flowgraph_started = threading.Event()
 
         # Variables
 
+        sdr_scale = 2048 # bladeRF specific
         chans = 128
         chan_rate = 200000
         samp_rate = chans*chan_rate
@@ -46,9 +46,9 @@ class bb2mpxs(gr.top_block):
         def pretty_freq(freq):
             return f"{freq/1e6:05.1f}"
 
-        file_source = blocks.file_source(gr.sizeof_short*2, infile, False, 0, 0)
+        file_source = blocks.file_source(gr.sizeof_short*2, input_file, False, 0, 0)
         file_source.set_begin_tag(pmt.PMT_NIL)
-        baseband_source = blocks.interleaved_short_to_complex(True, False,2048)
+        baseband_source = blocks.interleaved_short_to_complex(True, False, sdr_scale)
 
         freq_shift = blocks.rotator_cc(math.pi/chans)
         channelizer_even = pfb.channelizer_ccf(chans, chan_filter)
@@ -62,10 +62,12 @@ class bb2mpxs(gr.top_block):
                 if freq is None:
                     sink = blocks.null_sink(gr.sizeof_gr_complex*1)
                 else:
-                    sink = mpx_sink(
-                        mpx_file=outfile+pretty_freq(freq)+".wav",
-                        sig_file=sigfile+pretty_freq(freq)+".wav",
+                    mpx_file = None if mpx_pat is None else mpx_pat+pretty_freq(freq)+".wav"
+                    sig_file = None if sig_pat is None else sig_pat+pretty_freq(freq)+".wav"
+                    sink = mpx_sink.blk(
                         samp_rate=chan_rate,
+                        mpx_file=mpx_file,
+                        sig_file=sig_file,
                         skip=skip,
                     )
                 self.connect((channelizer, i), (sink, 0))
@@ -78,74 +80,38 @@ class bb2mpxs(gr.top_block):
         self.connect((freq_shift, 0), (channelizer_odd, 0))
 
 
-
-class mpx_sink(gr.hier_block2):
-    def __init__(self, mpx_file, samp_rate, sig_file, skip):
-        gr.hier_block2.__init__(
-            self, "MPX sink",
-            gr.io_signature(1, 1, gr.sizeof_gr_complex*1),
-            gr.io_signature(0, 0, 0),
-        )
-
-        # Blocks
-
-        sig_sink = blocks.wavfile_sink(
-            sig_file,
-            1,
-            samp_rate,
-            blocks.FORMAT_WAV,
-            blocks.FORMAT_PCM_16,
-            False
-            )
-        mpx_sink = blocks.wavfile_sink(
-            mpx_file,
-            1,
-            samp_rate,
-            blocks.FORMAT_WAV,
-            blocks.FORMAT_PCM_16,
-            False
-        )
-        skip_garbage = blocks.skiphead(gr.sizeof_gr_complex*1, int(skip*samp_rate))
-        to_mag = blocks.complex_to_mag(1)
-        fm_demod = analog.quadrature_demod_cf(1/math.pi)
-
-        # Connections
-
-        self.connect((fm_demod, 0), (mpx_sink, 0))
-        self.connect((to_mag, 0), (sig_sink, 0))
-        self.connect((skip_garbage, 0), (fm_demod, 0))
-        self.connect((skip_garbage, 0), (to_mag, 0))
-        self.connect((self, 0), (skip_garbage, 0))
-
-
 def argument_parser():
     description = 'Extracts MPX and signal strength of all broadcast FM channels'
     parser = ArgumentParser(description=description)
     parser.add_argument(
-        "-D", "--deviation", dest="deviation", type=eng_float, default=eng_notation.num_to_str(float(75)),
+        "-i", "--input", dest="input_file", type=str, metavar='FILE',
+        default='baseband.sc16q11',
+        help="Set input file name [default=%(default)r]")
+    parser.add_argument(
+        "-m", "--mpx-out", dest="mpx_pat", type=str, metavar='PREFIX',
+        help="Produce MPX files with given prefix")
+    parser.add_argument(
+        "-s", "--sig-out", dest="sig_pat", type=str, metavar='PREFIX',
+        help="Produce signal level files with given prefix")
+    parser.add_argument(
+        "-D", "--deviation", dest="deviation", type=eng_float, metavar='KHZ',
+        default=eng_notation.num_to_str(float(75)),
         help="Set FM deviation (+- kHz) [default=%(default)r]")
     parser.add_argument(
-        "-i", "--infile", dest="infile", type=str, default='baseband.sc16q11',
-        help="Set Input file name [default=%(default)r]")
+        "-S", "--skip", dest="skip", type=eng_float, metavar='SEC',
+        default=eng_notation.num_to_str(float(0.05)),
+        help="Skip given number of seconds of input [default=%(default)r]")
     parser.add_argument(
-        "-o", "--outfile", dest="outfile", type=str, default='mpx-',
-        help="Set Output file prefix [default=%(default)r]")
-    parser.add_argument(
-        "-s", "--sigfile", dest="sigfile", type=str, default='sig-',
-        help="Set Signal level file [default=%(default)r]")
-    parser.add_argument(
-        "-S", "--skip", dest="skip", type=eng_float, default=eng_notation.num_to_str(float(0.05)),
-        help="Set Skip after filter (sec) [default=%(default)r]")
-    parser.add_argument(
-        "-T", "--transition", dest="transition", type=eng_float, default=eng_notation.num_to_str(float(10000)),
-        help="Set Filter steepness (Hz) [default=%(default)r]")
+        "-T", "--transition", dest="transition", type=eng_float, metavar='HZ',
+        default=eng_notation.num_to_str(float(10000)),
+        help="Set channel filter steepness (Hz) [default=%(default)r]")
     return parser
 
 
-def main(options=None):
-    if options is None:
-        options = argument_parser().parse_args()
-    tb = bb2mpxs(deviation=options.deviation, infile=options.infile, outfile=options.outfile, sigfile=options.sigfile, skip=options.skip, transition=options.transition)
+def main(o=None):
+    if o is None:
+        o = argument_parser().parse_args()
+    tb = blk(input_file=o.input_file, mpx_pat=o.mpx_pat, sig_pat=o.sig_pat, deviation=o.deviation, skip=o.skip, transition=o.transition)
 
     def sig_handler(sig=None, frame=None):
         tb.stop()

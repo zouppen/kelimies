@@ -10,6 +10,7 @@
 
 from gnuradio import gr, analog, blocks
 import math
+import redsea
 
 class blk(gr.hier_block2):
     def __init__(self, samp_rate, mpx_file, sig_file, use_redsea, skip):
@@ -63,7 +64,10 @@ class blk(gr.hier_block2):
             demodulate = True
             is_dull = False
 
-            raise Exception("Redsea is not implemented yet!")
+            short_conv = blocks.float_to_short(1, 2**15)
+            rds_decoder = redsea.blk(rate=samp_rate)
+            self.connect((fm_demod, 0), (short_conv, 0))
+            self.connect((short_conv, 0), (rds_decoder, 0))
 
         # Need for decoding FM
         if demodulate:

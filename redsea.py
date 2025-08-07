@@ -16,7 +16,7 @@ import subprocess
 import numpy as np
 
 
-class redsea(gr.sync_block):
+class blk(gr.sync_block):
     """Redsea RDS decoder integration"""
 
     def __init__(self, command="redsea", rate=171000):
@@ -35,12 +35,11 @@ class redsea(gr.sync_block):
         self.rate = rate
 
     def work(self, input_items, output_items):
-        print("workkii")
-        """Throw data to Red Sea"""
+        """Copy data to decoder"""
         if self.redsea is None:
             self.redsea = subprocess.Popen([self.command, "-r", f"{self.rate:.0f}"], bufsize=0, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
-        # Receive JSON if any
+        # Receive messages
         while True:
             # Selecting both reading and writing but ignoring output
             # because we already know it's ready for writing when we

@@ -68,7 +68,7 @@ class blk(gr.top_block):
                         samp_rate=chan_rate,
                         mpx_file=mpx_file,
                         sig_file=sig_file,
-                        use_redsea=False,
+                        use_redsea=True,
                         skip=skip,
                     )
                 self.connect((channelizer, i), (sink, 0))

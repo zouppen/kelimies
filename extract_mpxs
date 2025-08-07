@@ -10,21 +10,14 @@
 # Description: Extracts MPX and signal strength of all broadcast FM channels
 # GNU Radio version: 3.10.11.0
 
-import os
-import sys
-sys.path.append(os.environ.get('GRC_HIER_PATH', os.path.expanduser('~/.grc_gnuradio')))
-
-from gnuradio import analog
-from gnuradio import blocks
+from argparse import ArgumentParser
+from gnuradio import gr, analog, blocks, eng_notation
+from gnuradio.eng_arg import eng_float, intx
+from gnuradio.filter import firdes, pfb
 import math
 import pmt
-from gnuradio import gr
-from gnuradio.filter import firdes
 import signal
-from argparse import ArgumentParser
-from gnuradio.eng_arg import eng_float, intx
-from gnuradio import eng_notation
-from gnuradio.filter import pfb
+import sys
 import threading
 
 
@@ -90,8 +83,8 @@ class mpx_sink(gr.hier_block2):
     def __init__(self, mpx_file, samp_rate, sig_file, skip):
         gr.hier_block2.__init__(
             self, "MPX sink",
-                gr.io_signature(1, 1, gr.sizeof_gr_complex*1),
-                gr.io_signature(0, 0, 0),
+            gr.io_signature(1, 1, gr.sizeof_gr_complex*1),
+            gr.io_signature(0, 0, 0),
         )
 
         # Blocks
@@ -111,7 +104,7 @@ class mpx_sink(gr.hier_block2):
             blocks.FORMAT_WAV,
             blocks.FORMAT_PCM_16,
             False
-            )
+        )
         skip_garbage = blocks.skiphead(gr.sizeof_gr_complex*1, int(skip*samp_rate))
         to_mag = blocks.complex_to_mag(1)
         fm_demod = analog.quadrature_demod_cf(1/math.pi)

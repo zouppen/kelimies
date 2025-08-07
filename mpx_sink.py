@@ -12,18 +12,26 @@ from gnuradio import gr, analog, blocks
 import math
 
 class blk(gr.hier_block2):
-    def __init__(self, samp_rate, mpx_file, sig_file, skip):
+    def __init__(self, samp_rate, mpx_file, sig_file, use_redsea, skip):
         gr.hier_block2.__init__(
             self, "MPX sink",
             gr.io_signature(1, 1, gr.sizeof_gr_complex*1),
             gr.io_signature(0, 0, 0),
         )
 
-        # Blocks
+        # Internal flags
+        is_dull = True
+        demodulate = False
+
+        # Static blocks and connections
         skip_garbage = blocks.skiphead(gr.sizeof_gr_complex*1, int(skip*samp_rate))
+        fm_demod = analog.quadrature_demod_cf(1/math.pi)
+        self.connect((self, 0), (skip_garbage, 0))
 
         # Calculate magnitude only if wanted
         if sig_file is not None:
+            is_dull = False
+
             sig_sink = blocks.wavfile_sink(
                 sig_file,
                 1,
@@ -36,13 +44,11 @@ class blk(gr.hier_block2):
             self.connect((skip_garbage, 0), (to_mag, 0))
             self.connect((to_mag, 0), (sig_sink, 0))
 
-        # Write MPX to file if wanted
+        # Want to store the MPX
         if mpx_file is not None:
-            # FM demod desired
-            fm_demod = analog.quadrature_demod_cf(1/math.pi)
-            self.connect((skip_garbage, 0), (fm_demod, 0))
+            demodulate = True
+            is_dull = False
 
-            # Want to store the MPX
             mpx_sink = blocks.wavfile_sink(
                 mpx_file,
                 1,
@@ -53,10 +59,17 @@ class blk(gr.hier_block2):
             )
             self.connect((fm_demod, 0), (mpx_sink, 0))
 
-        if sig_file is None and mpx_file is None:
+        if use_redsea:
+            demodulate = True
+            is_dull = False
+
+            raise Exception("Redsea is not implemented yet!")
+
+        # Need for decoding FM
+        if demodulate:
+            # FM demod desired
+            self.connect((skip_garbage, 0), (fm_demod, 0))
+
+        if is_dull:
             # Oh wow you are not doing anything with the data?
             raise Exception("Nothing to do with the channel data. Give at least one action!")
-
-        # Connections
-
-        self.connect((self, 0), (skip_garbage, 0))

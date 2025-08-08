@@ -23,7 +23,7 @@ import mpx_sink
 class blk(gr.top_block):
 
     def __init__(self, input_file, mpx_pat, sig_pat, deviation, skip, transition):
-        gr.top_block.__init__(self, "Baseband to MPX extactor", catch_exceptions=True)
+        super().__init__("Baseband to MPX extractor", catch_exceptions=True)
         self.flowgraph_started = threading.Event()
 
         # Variables

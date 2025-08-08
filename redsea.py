@@ -21,8 +21,8 @@ class blk(gr.sync_block):
 
     def __init__(self, command="redsea", rate=171000):
         """arguments to this function show up as parameters in GRC"""
-        gr.sync_block.__init__(
-            self, name='Redsea',
+        super().__init__(
+            name='Redsea',
             in_sig=[np.int16],
             out_sig=[]
         )

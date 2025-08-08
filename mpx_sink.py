@@ -14,8 +14,8 @@ import redsea
 
 class blk(gr.hier_block2):
     def __init__(self, samp_rate, mpx_file, sig_file, use_redsea, skip):
-        gr.hier_block2.__init__(
-            self, "MPX sink",
+        super().__init__(
+            "MPX sink",
             gr.io_signature(1, 1, gr.sizeof_gr_complex*1),
             gr.io_signature(0, 0, 0),
         )

@@ -5,7 +5,7 @@
 #
 # Title: MPX sink
 # Author: Joel Lehtonen
-# Description: Extracts MPX and signal strength of a broadcast FM channels
+# Description: Extracts MPX and signal strength of a broadcast FM channel
 # GNU Radio version: 3.10.11.0
 
 from gnuradio import gr, analog, blocks

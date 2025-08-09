@@ -32,10 +32,24 @@ class blk(gr.top_block):
         chans = 128
         chan_rate = 200000
         samp_rate = chans*chan_rate
-        chan_filter = firdes.low_pass(1.0, samp_rate, 1000*opts.deviation, opts.transition)
         center_freq = 97.8e6
 
+        # FIR filter for FM
+        chan_filter = firdes.low_pass(1.0, samp_rate, 1000*opts.deviation, opts.transition)
+
+        # To prevent GC, we keep instances of self-made Python blocks here.
+        self._home_made_blocks = []
+
         # Blocks
+
+        file_source = blocks.file_source(gr.sizeof_short*2, opts.input_file, False, 0, 0)
+        file_source.set_begin_tag(pmt.PMT_NIL)
+        baseband_source = blocks.interleaved_short_to_complex(True, False, sdr_scale)
+        freq_shift = blocks.rotator_cc(math.pi/chans)
+        channelizer_even = pfb.channelizer_ccf(chans, chan_filter)
+        channelizer_odd = pfb.channelizer_ccf(chans, chan_filter)
+
+        # Helper functions for channelizer outputs
 
         def chan_to_freq(i, offset):
             chan = (i + int(chans/2)) % chans - int(chans/2)
@@ -46,18 +60,7 @@ class blk(gr.top_block):
         def pretty_freq(freq):
             return f"{freq/1e6:05.1f}"
 
-        file_source = blocks.file_source(gr.sizeof_short*2, opts.input_file, False, 0, 0)
-        file_source.set_begin_tag(pmt.PMT_NIL)
-        baseband_source = blocks.interleaved_short_to_complex(True, False, sdr_scale)
-
-        freq_shift = blocks.rotator_cc(math.pi/chans)
-        channelizer_even = pfb.channelizer_ccf(chans, chan_filter)
-        channelizer_odd = pfb.channelizer_ccf(chans, chan_filter)
-
-        # To prevent GC, we keep instances of self-made Python blocks here.
-        self._home_made_blocks = []
-
-        # Connect channelizers
+        # Connect channelizer outputs
 
         for offset, channelizer in [(0, channelizer_even), (-chan_rate/2, channelizer_odd)]:
             for i in range(chans):
@@ -77,7 +80,7 @@ class blk(gr.top_block):
                     self._home_made_blocks.append(sink)
                 self.connect((channelizer, i), (sink, 0))
 
-        # Regular connections
+        # Fixed connections
 
         self.connect((file_source, 0), (baseband_source, 0))
         self.connect((baseband_source, 0), (channelizer_even, 0))

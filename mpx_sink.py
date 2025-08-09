@@ -64,10 +64,13 @@ class blk(gr.hier_block2):
             demodulate = True
             is_dull = False
 
+            # OBS! Keep Redsea always in self._rds_decoder or it WILL
+            # get garbage-collected, causing a segmentation fault!
+
             short_conv = blocks.float_to_short(1, 2**15)
-            rds_decoder = redsea.blk(command=opts.redsea_path, rate=samp_rate)
+            self._rds_decoder = redsea.blk(command=opts.redsea_path, rate=samp_rate)
             self.connect((fm_demod, 0), (short_conv, 0))
-            self.connect((short_conv, 0), (rds_decoder, 0))
+            self.connect((short_conv, 0), (self._rds_decoder, 0))
 
         # Need for decoding FM
         if demodulate:

@@ -54,6 +54,9 @@ class blk(gr.top_block):
         channelizer_even = pfb.channelizer_ccf(chans, chan_filter)
         channelizer_odd = pfb.channelizer_ccf(chans, chan_filter)
 
+        # To prevent GC, we keep instances of self-made Python blocks here.
+        self._home_made_blocks = []
+
         # Connect channelizers
 
         for offset, channelizer in [(0, channelizer_even), (-chan_rate/2, channelizer_odd)]:
@@ -71,6 +74,7 @@ class blk(gr.top_block):
                         use_redsea=True,
                         opts=opts,
                     )
+                    self._home_made_blocks.append(sink)
                 self.connect((channelizer, i), (sink, 0))
 
         # Regular connections

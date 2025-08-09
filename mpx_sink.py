@@ -13,7 +13,7 @@ import math
 import redsea
 
 class blk(gr.hier_block2):
-    def __init__(self, samp_rate, mpx_file, sig_file, use_redsea, skip):
+    def __init__(self, samp_rate, mpx_file, sig_file, use_redsea, opts):
         super().__init__(
             "MPX sink",
             gr.io_signature(1, 1, gr.sizeof_gr_complex*1),
@@ -25,7 +25,7 @@ class blk(gr.hier_block2):
         demodulate = False
 
         # Static blocks and connections
-        skip_garbage = blocks.skiphead(gr.sizeof_gr_complex*1, int(skip*samp_rate))
+        skip_garbage = blocks.skiphead(gr.sizeof_gr_complex*1, int(opts.skip*samp_rate))
         fm_demod = analog.quadrature_demod_cf(1/math.pi)
         self.connect((self, 0), (skip_garbage, 0))
 
@@ -65,7 +65,7 @@ class blk(gr.hier_block2):
             is_dull = False
 
             short_conv = blocks.float_to_short(1, 2**15)
-            rds_decoder = redsea.blk(rate=samp_rate)
+            rds_decoder = redsea.blk(command=opts.redsea_path, rate=samp_rate)
             self.connect((fm_demod, 0), (short_conv, 0))
             self.connect((short_conv, 0), (rds_decoder, 0))
 

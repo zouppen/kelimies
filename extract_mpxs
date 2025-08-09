@@ -22,7 +22,7 @@ import mpx_sink
 
 class blk(gr.top_block):
 
-    def __init__(self, input_file, mpx_pat, sig_pat, deviation, skip, transition):
+    def __init__(self, opts):
         super().__init__("Baseband to MPX extractor", catch_exceptions=True)
         self.flowgraph_started = threading.Event()
 
@@ -32,7 +32,7 @@ class blk(gr.top_block):
         chans = 128
         chan_rate = 200000
         samp_rate = chans*chan_rate
-        chan_filter = firdes.low_pass(1.0, samp_rate, 1000*deviation,transition)
+        chan_filter = firdes.low_pass(1.0, samp_rate, 1000*opts.deviation, opts.transition)
         center_freq = 97.8e6
 
         # Blocks
@@ -46,7 +46,7 @@ class blk(gr.top_block):
         def pretty_freq(freq):
             return f"{freq/1e6:05.1f}"
 
-        file_source = blocks.file_source(gr.sizeof_short*2, input_file, False, 0, 0)
+        file_source = blocks.file_source(gr.sizeof_short*2, opts.input_file, False, 0, 0)
         file_source.set_begin_tag(pmt.PMT_NIL)
         baseband_source = blocks.interleaved_short_to_complex(True, False, sdr_scale)
 
@@ -62,14 +62,14 @@ class blk(gr.top_block):
                 if freq is None:
                     sink = blocks.null_sink(gr.sizeof_gr_complex*1)
                 else:
-                    mpx_file = None if mpx_pat is None else mpx_pat+pretty_freq(freq)+".wav"
-                    sig_file = None if sig_pat is None else sig_pat+pretty_freq(freq)+".wav"
+                    mpx_file = None if opts.mpx_pat is None else opts.mpx_pat+pretty_freq(freq)+".wav"
+                    sig_file = None if opts.sig_pat is None else opts.sig_pat+pretty_freq(freq)+".wav"
                     sink = mpx_sink.blk(
                         samp_rate=chan_rate,
                         mpx_file=mpx_file,
                         sig_file=sig_file,
                         use_redsea=True,
-                        skip=skip,
+                        opts=opts,
                     )
                 self.connect((channelizer, i), (sink, 0))
 
@@ -106,13 +106,17 @@ def argument_parser():
         "-T", "--transition", dest="transition", type=eng_float, metavar='HZ',
         default=eng_notation.num_to_str(float(10000)),
         help="Set channel filter steepness (Hz) [default=%(default)r]")
+    parser.add_argument(
+        "--redsea-path", dest="redsea_path", type=str, metavar='PATH',
+        default="redsea",
+        help="Path to redsea executable [default=%(default)r]")
     return parser
 
 
-def main(o=None):
-    if o is None:
-        o = argument_parser().parse_args()
-    tb = blk(input_file=o.input_file, mpx_pat=o.mpx_pat, sig_pat=o.sig_pat, deviation=o.deviation, skip=o.skip, transition=o.transition)
+def main(opts=None):
+    if opts is None:
+        opts = argument_parser().parse_args()
+    tb = blk(opts)
 
     def sig_handler(sig=None, frame=None):
         tb.stop()

@@ -17,8 +17,9 @@ from sync_exception_block import sync_exception_block
 
 class blk(sync_exception_block):
     """Redsea RDS decoder integration"""
+    DEFAULT_RATE = 171000
 
-    def __init__(self, fixed_payload={}, command="redsea", rate=171000):
+    def __init__(self, fixed_payload={}, command="redsea", rate=DEFAULT_RATE):
         """arguments to this function show up as parameters in GRC"""
         super().__init__(
             name='Redsea',

@@ -14,7 +14,6 @@ from gnuradio import gr, analog, blocks, eng_notation, network
 from gnuradio.eng_arg import eng_float, intx
 from gnuradio.filter import firdes, pfb
 import math
-import pmt
 import signal
 import sys
 import threading
@@ -44,7 +43,6 @@ class blk(gr.top_block):
         # Blocks
 
         file_source = blocks.file_source(gr.sizeof_short*2, opts.input_file, False, 0, 0)
-        file_source.set_begin_tag(pmt.PMT_NIL)
         baseband_source = blocks.interleaved_short_to_complex(True, False, sdr_scale)
         freq_shift = blocks.rotator_cc(math.pi/chans)
         channelizer_even = pfb.channelizer_ccf(chans, chan_filter)

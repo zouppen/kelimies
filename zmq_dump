@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+#
+# SPDX-License-Identifier: GPL-3.0
+#
+# Title: Dumps RDS data
+# Author: Joel Lehtonen
+# Description: Dumps RDS data
+
+from argparse import ArgumentParser
+import zmq
+
+parser = ArgumentParser(description='Dumps RDS produced by extract_mpxs')
+parser.add_argument('socket', type=str,
+                    help='The ZMQ socket to subscribe to')
+
+opts = parser.parse_args()
+
+ctx = zmq.Context.instance()
+s = ctx.socket(zmq.SUB)
+s.connect(opts.socket)
+s.setsockopt_string(zmq.SUBSCRIBE, "")
+while True:
+    print(s.recv_string())

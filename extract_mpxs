@@ -9,7 +9,7 @@
 # Description: Extracts MPX and signal strength of all broadcast FM channels
 # GNU Radio version: 3.10.11.0
 
-from argparse import ArgumentParser, BooleanOptionalAction
+from argparse import ArgumentParser
 from gnuradio import gr, analog, blocks, eng_notation, zeromq
 from gnuradio.eng_arg import eng_float, intx
 from gnuradio.filter import firdes, pfb
@@ -20,6 +20,7 @@ import threading
 import queue
 import json
 import mpx_sink
+from rds_zmq import rds_zmq
 from sync_exception_block import sync_exception_block
 
 class blk(gr.top_block):
@@ -40,7 +41,12 @@ class blk(gr.top_block):
         chan_filter = firdes.low_pass(1.0, samp_rate, 1000*opts.deviation, opts.transition)
 
         # RDS messeage queue
-        self.rds_queue = queue.Queue() if opts.rds else None
+        if opts.rds_zmq is None:
+            rds_queue = None
+        else:
+            handler = rds_zmq(opts.rds_zmq)
+            handler.start()
+            rds_queue = handler.queue
 
         # To prevent GC, we keep instances of self-made Python blocks here.
         self._home_made_blocks = []
@@ -78,7 +84,7 @@ class blk(gr.top_block):
                         samp_rate=chan_rate,
                         mpx_file=mpx_file,
                         sig_file=sig_file,
-                        rds_queue=self.rds_queue,
+                        rds_queue=rds_queue,
                         redsea_fixed_payload = {'freq': int(freq/1e3)},
                         opts=opts,
                     )
@@ -91,9 +97,6 @@ class blk(gr.top_block):
         self.connect((baseband_source, 0), (channelizer_even, 0))
         self.connect((baseband_source, 0), (freq_shift, 0))
         self.connect((freq_shift, 0), (channelizer_odd, 0))
-
-    def get_rds_msg(self):
-        return self.rds_queue.get()
 
 
 def argument_parser():
@@ -122,8 +125,8 @@ def argument_parser():
         default=eng_notation.num_to_str(float(10000)),
         help="Set channel filter steepness (Hz) [default=%(default)r]")
     parser.add_argument(
-        "-r", "--decode-rds", dest="rds", action=BooleanOptionalAction,
-        help="Decode RDS (requires redsea)")
+        "-r", "--rds-zmq", dest="rds_zmq", type=str, metavar='SOCK',
+        help="Decode and publish RDS with ZeroMQ (requires redsea)")
     parser.add_argument(
         "--redsea-path", dest="redsea_path", type=str, metavar='PATH',
         default="redsea",
@@ -132,15 +135,21 @@ def argument_parser():
 
 
 def main(opts=None):
+    # Initialize top block
+
     if opts is None:
         opts = argument_parser().parse_args()
     tb = blk(opts)
+
+    # Make sure non GNU Radio blocks failures get cauhgt, too.
 
     def die_with_thread(args: threading.ExceptHookArgs):
         sync_exception_block.store_exception(args.exc_value)
         tb.stop()
 
     threading.excepthook = die_with_thread
+
+    # Make sure ctrl+C works
 
     def sig_handler(sig=None, frame=None):
         tb.stop()
@@ -151,20 +160,14 @@ def main(opts=None):
     signal.signal(signal.SIGINT, sig_handler)
     signal.signal(signal.SIGTERM, sig_handler)
 
-    def rds_loop():
-        while True:
-            obj = tb.get_rds_msg()
-            json.dump(obj, sys.stdout)
-            sys.stdout.write("\n")
-
-    threading.Thread(target=rds_loop, daemon=True).start()
+    # Start it
 
     tb.start()
     tb.flowgraph_started.set()
 
     tb.wait()
 
-    # Get exceptions from blocks, if any
+    # Raise exceptions from blocks and threads, if any
     sync_exception_block.deferred_raise()
 
 if __name__ == '__main__':

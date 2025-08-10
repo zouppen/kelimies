@@ -129,6 +129,12 @@ def main(opts=None):
         opts = argument_parser().parse_args()
     tb = blk(opts)
 
+    def die_with_thread(args: threading.ExceptHookArgs):
+        sync_exception_block.store_exception(args.exc_value)
+        tb.stop()
+
+    threading.excepthook = die_with_thread
+
     def sig_handler(sig=None, frame=None):
         tb.stop()
         tb.wait()

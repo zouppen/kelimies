@@ -8,7 +8,6 @@
 # Description: Uses redsea RDS decoder to parse MPX
 # GNU Radio version: 3.10.11.0
 
-import pmt
 import select
 import subprocess
 import numpy as np
@@ -19,7 +18,7 @@ class blk(sync_exception_block):
     """Redsea RDS decoder integration"""
     DEFAULT_RATE = 171000
 
-    def __init__(self, fixed_payload={}, command="redsea", rate=DEFAULT_RATE):
+    def __init__(self, msg_queue, fixed_payload={}, rate=DEFAULT_RATE, command="redsea"):
         """arguments to this function show up as parameters in GRC"""
         super().__init__(
             name='Redsea',
@@ -27,13 +26,12 @@ class blk(sync_exception_block):
             out_sig=[]
         )
 
-        self.message_port_register_out(pmt.intern("rds"))
-
         # Fork process later because otherwise gnuradio does it too early
         self.redsea = None
-        self.command = command
-        self.rate = rate
+        self.msg_queue = msg_queue
         self.fixed_payload = fixed_payload
+        self.rate = rate
+        self.command = command
 
     def exceptional_work(self, input_items, output_items):
         """Copy data to decoder"""
@@ -53,12 +51,7 @@ class blk(sync_exception_block):
             # Decode JSON and add predefined members to the object
             rds = json.loads(self.redsea.stdout.readline())
             rds.update(self.fixed_payload)
-            json_out = json.dumps(rds).encode("utf-8")
-
-            meta = pmt.make_dict()
-            vec = pmt.init_u8vector(len(json_out), list(json_out))
-            pdu = pmt.cons(meta, vec)
-            self.message_port_pub(pmt.intern('rds'), pdu)
+            self.msg_queue.put_nowait(rds)
 
         # Send data to Redsea
         self.redsea.stdin.write(input_items[0].tobytes())

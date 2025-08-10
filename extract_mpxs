@@ -9,14 +9,16 @@
 # Description: Extracts MPX and signal strength of all broadcast FM channels
 # GNU Radio version: 3.10.11.0
 
-from argparse import ArgumentParser
-from gnuradio import gr, analog, blocks, eng_notation, network
+from argparse import ArgumentParser, BooleanOptionalAction
+from gnuradio import gr, analog, blocks, eng_notation, zeromq
 from gnuradio.eng_arg import eng_float, intx
 from gnuradio.filter import firdes, pfb
 import math
 import signal
 import sys
 import threading
+import queue
+import json
 import mpx_sink
 from sync_exception_block import sync_exception_block
 
@@ -37,6 +39,9 @@ class blk(gr.top_block):
         # FIR filter for FM
         chan_filter = firdes.low_pass(1.0, samp_rate, 1000*opts.deviation, opts.transition)
 
+        # RDS messeage queue
+        self.rds_queue = queue.Queue() if opts.rds else None
+
         # To prevent GC, we keep instances of self-made Python blocks here.
         self._home_made_blocks = []
 
@@ -47,7 +52,6 @@ class blk(gr.top_block):
         freq_shift = blocks.rotator_cc(math.pi/chans)
         channelizer_even = pfb.channelizer_ccf(chans, chan_filter)
         channelizer_odd = pfb.channelizer_ccf(chans, chan_filter)
-        target = network.socket_pdu('UDP_CLIENT', '127.0.0.1', '52001')
 
         # Helper functions for channelizer outputs
 
@@ -74,10 +78,9 @@ class blk(gr.top_block):
                         samp_rate=chan_rate,
                         mpx_file=mpx_file,
                         sig_file=sig_file,
-                        use_redsea=True,
+                        rds_queue=self.rds_queue,
                         redsea_fixed_payload = {'freq': int(freq/1e3)},
                         opts=opts,
-                        target=target,
                     )
                     self._home_made_blocks.append(sink)
                 self.connect((channelizer, i), (sink, 0))
@@ -88,6 +91,9 @@ class blk(gr.top_block):
         self.connect((baseband_source, 0), (channelizer_even, 0))
         self.connect((baseband_source, 0), (freq_shift, 0))
         self.connect((freq_shift, 0), (channelizer_odd, 0))
+
+    def get_rds_msg(self):
+        return self.rds_queue.get()
 
 
 def argument_parser():
@@ -116,6 +122,9 @@ def argument_parser():
         default=eng_notation.num_to_str(float(10000)),
         help="Set channel filter steepness (Hz) [default=%(default)r]")
     parser.add_argument(
+        "-r", "--decode-rds", dest="rds", action=BooleanOptionalAction,
+        help="Decode RDS (requires redsea)")
+    parser.add_argument(
         "--redsea-path", dest="redsea_path", type=str, metavar='PATH',
         default="redsea",
         help="Path to redsea executable [default=%(default)r]")
@@ -141,6 +150,14 @@ def main(opts=None):
 
     signal.signal(signal.SIGINT, sig_handler)
     signal.signal(signal.SIGTERM, sig_handler)
+
+    def rds_loop():
+        while True:
+            obj = tb.get_rds_msg()
+            json.dump(obj, sys.stdout)
+            sys.stdout.write("\n")
+
+    threading.Thread(target=rds_loop, daemon=True).start()
 
     tb.start()
     tb.flowgraph_started.set()

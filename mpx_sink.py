@@ -13,7 +13,7 @@ import math
 import redsea
 
 class blk(gr.hier_block2):
-    def __init__(self, samp_rate, mpx_file, sig_file, redsea_fixed_payload, use_redsea, opts, target):
+    def __init__(self, samp_rate, mpx_file, sig_file, rds_queue, redsea_fixed_payload, opts):
         super().__init__(
             "MPX sink",
             gr.io_signature(1, 1, gr.sizeof_gr_complex*1),
@@ -60,7 +60,7 @@ class blk(gr.hier_block2):
             )
             self.connect((fm_demod, 0), (mpx_sink, 0))
 
-        if use_redsea:
+        if rds_queue is not None:
             demodulate = True
             is_dull = False
 
@@ -69,12 +69,13 @@ class blk(gr.hier_block2):
 
             short_conv = blocks.float_to_short(1, 2**15)
             self._rds_decoder = redsea.blk(
+                msg_queue = rds_queue,
                 fixed_payload=redsea_fixed_payload,
+                rate=samp_rate,
                 command=opts.redsea_path,
-                rate=samp_rate)
+            )
             self.connect((fm_demod, 0), (short_conv, 0))
             self.connect((short_conv, 0), (self._rds_decoder, 0))
-            self.msg_connect((self._rds_decoder, 'rds'), (target, 'pdus'))
 
         # Need for decoding FM
         if demodulate:

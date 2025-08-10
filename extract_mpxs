@@ -10,7 +10,7 @@
 # GNU Radio version: 3.10.11.0
 
 from argparse import ArgumentParser
-from gnuradio import gr, analog, blocks, eng_notation
+from gnuradio import gr, analog, blocks, eng_notation, network
 from gnuradio.eng_arg import eng_float, intx
 from gnuradio.filter import firdes, pfb
 import math
@@ -19,6 +19,7 @@ import signal
 import sys
 import threading
 import mpx_sink
+from sync_exception_block import sync_exception_block
 
 class blk(gr.top_block):
 
@@ -48,6 +49,7 @@ class blk(gr.top_block):
         freq_shift = blocks.rotator_cc(math.pi/chans)
         channelizer_even = pfb.channelizer_ccf(chans, chan_filter)
         channelizer_odd = pfb.channelizer_ccf(chans, chan_filter)
+        target = network.socket_pdu('UDP_CLIENT', '127.0.0.1', '52001')
 
         # Helper functions for channelizer outputs
 
@@ -75,7 +77,9 @@ class blk(gr.top_block):
                         mpx_file=mpx_file,
                         sig_file=sig_file,
                         use_redsea=True,
+                        redsea_fixed_payload = {'freq': int(freq/1e3)},
                         opts=opts,
+                        target=target,
                     )
                     self._home_made_blocks.append(sink)
                 self.connect((channelizer, i), (sink, 0))
@@ -139,6 +143,8 @@ def main(opts=None):
 
     tb.wait()
 
+    # Get exceptions from blocks, if any
+    sync_exception_block.deferred_raise()
 
 if __name__ == '__main__':
     main()

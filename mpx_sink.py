@@ -13,7 +13,7 @@ import math
 import redsea
 
 class blk(gr.hier_block2):
-    def __init__(self, samp_rate, mpx_file, sig_file, use_redsea, opts):
+    def __init__(self, samp_rate, mpx_file, sig_file, redsea_fixed_payload, use_redsea, opts, target):
         super().__init__(
             "MPX sink",
             gr.io_signature(1, 1, gr.sizeof_gr_complex*1),
@@ -68,9 +68,13 @@ class blk(gr.hier_block2):
             # get garbage-collected, causing a segmentation fault!
 
             short_conv = blocks.float_to_short(1, 2**15)
-            self._rds_decoder = redsea.blk(command=opts.redsea_path, rate=samp_rate)
+            self._rds_decoder = redsea.blk(
+                fixed_payload=redsea_fixed_payload,
+                command=opts.redsea_path,
+                rate=samp_rate)
             self.connect((fm_demod, 0), (short_conv, 0))
             self.connect((short_conv, 0), (self._rds_decoder, 0))
+            self.msg_connect((self._rds_decoder, 'rds'), (target, 'pdus'))
 
         # Need for decoding FM
         if demodulate:

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
 #
@@ -9,17 +8,17 @@
 # Description: Uses redsea RDS decoder to parse MPX
 # GNU Radio version: 3.10.11.0
 
-from gnuradio import gr
 import pmt
 import select
 import subprocess
 import numpy as np
+import json
+from sync_exception_block import sync_exception_block
 
-
-class blk(gr.sync_block):
+class blk(sync_exception_block):
     """Redsea RDS decoder integration"""
 
-    def __init__(self, command="redsea", rate=171000):
+    def __init__(self, fixed_payload={}, command="redsea", rate=171000):
         """arguments to this function show up as parameters in GRC"""
         super().__init__(
             name='Redsea',
@@ -33,8 +32,9 @@ class blk(gr.sync_block):
         self.redsea = None
         self.command = command
         self.rate = rate
+        self.fixed_payload = fixed_payload
 
-    def work(self, input_items, output_items):
+    def exceptional_work(self, input_items, output_items):
         """Copy data to decoder"""
         if self.redsea is None:
             self.redsea = subprocess.Popen([self.command, "-r", f"{self.rate:.0f}"], bufsize=0, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
@@ -49,8 +49,15 @@ class blk(gr.sync_block):
             if (reading == []):
                 break
 
-            rds = self.redsea.stdout.readline()
-            self.message_port_pub(pmt.intern('rds'), pmt.intern(rds))
+            # Decode JSON and add predefined members to the object
+            rds = json.loads(self.redsea.stdout.readline())
+            rds.update(self.fixed_payload)
+            json_out = json.dumps(rds).encode("utf-8")
+
+            meta = pmt.make_dict()
+            vec = pmt.init_u8vector(len(json_out), list(json_out))
+            pdu = pmt.cons(meta, vec)
+            self.message_port_pub(pmt.intern('rds'), pdu)
 
         # Send data to Redsea
         self.redsea.stdin.write(input_items[0].tobytes())

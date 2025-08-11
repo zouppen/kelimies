@@ -29,6 +29,7 @@ class blk(gr.top_block):
     FM_START  =  87500000
     FM_END    = 108000000
     CHAN_RATE =    200000
+    FULL_BAND = (FM_END-FM_START) // 100000 + 1
 
     # bladeRF full scale
     BLADERF_FULLSCALE = 2048
@@ -102,6 +103,8 @@ class blk(gr.top_block):
 
         if opts.verbose:
             print(f"Receiving on {active_chans} of total {2*chans} channels", file=sys.stdout)
+        if active_chans < self.FULL_BAND:
+            print(f"Warning! Your sample rate is too low for decoding the whole FM band!", file=sys.stdout)
 
         # Fixed connections
 

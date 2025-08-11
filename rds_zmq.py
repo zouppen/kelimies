@@ -7,6 +7,7 @@
 # Author: Joel Lehtonen
 # Description: Passes messages to ZMQ
 
+import sys
 import queue
 import zmq
 import json
@@ -29,7 +30,10 @@ class rds_zmq():
             self.socket.bind(conn_str)
 
         if outfile is not None:
-            self.file_obj = open(outfile, "w")
+            if outfile == '-':
+                self.file_obj = sys.stdout
+            else:
+                self.file_obj = open(outfile, "w")
 
         # Prepare queue
         self.queue = queue.Queue()

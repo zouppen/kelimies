@@ -149,8 +149,8 @@ def argument_parser():
         "-r", "--rds-zmq", dest="rds_zmq", type=str, metavar='SOCK',
         help="Decode and publish RDS JSON with ZeroMQ (requires redsea)")
     acts.add_argument(
-        "-o", "--out", dest="out_file", type=str, metavar='FILE',
-        help="Write decoded RDS JSON to a file (requires redsea)")
+        "-o", "--rds-out", dest="out_file", type=str, metavar='FILE',
+        help="Write decoded RDS JSON to a file. To write to stdout, use - (requires redsea)")
     parser.add_argument(
         "-t", "--start-time", dest="time_offset", type=eng_float,
         metavar='SEC', default=0,

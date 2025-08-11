@@ -14,7 +14,7 @@ import redsea
 from user_error import UserError
 
 class blk(gr.hier_block2):
-    def __init__(self, samp_rate, mpx_file, sig_file, rds_queue, redsea_fixed_payload, opts):
+    def __init__(self, samp_rate, qam_file, rds_queue, redsea_fixed_payload, opts):
         super().__init__(
             "MPX sink",
             gr.io_signature(1, 1, gr.sizeof_gr_complex*1),
@@ -31,12 +31,13 @@ class blk(gr.hier_block2):
         self.connect((self, 0), (skip_garbage, 0))
 
         # Calculate magnitude only if wanted
-        if sig_file is not None:
+        if qam_file is not None:
+            demodulate = True
             is_dull = False
 
-            sig_sink = blocks.wavfile_sink(
-                sig_file,
-                1,
+            qam_sink = blocks.wavfile_sink(
+                qam_file,
+                2,
                 samp_rate,
                 blocks.FORMAT_WAV,
                 blocks.FORMAT_PCM_16,
@@ -44,22 +45,8 @@ class blk(gr.hier_block2):
             )
             to_mag = blocks.complex_to_mag(1)
             self.connect((skip_garbage, 0), (to_mag, 0))
-            self.connect((to_mag, 0), (sig_sink, 0))
-
-        # Want to store the MPX
-        if mpx_file is not None:
-            demodulate = True
-            is_dull = False
-
-            mpx_sink = blocks.wavfile_sink(
-                mpx_file,
-                1,
-                samp_rate,
-                blocks.FORMAT_WAV,
-                blocks.FORMAT_PCM_16,
-                False
-            )
-            self.connect((fm_demod, 0), (mpx_sink, 0))
+            self.connect((fm_demod, 0), (qam_sink, 0)) # Left channel
+            self.connect((to_mag, 0), (qam_sink, 1)) # Right channel
 
         if rds_queue is not None:
             demodulate = True

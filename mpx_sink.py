@@ -11,6 +11,7 @@
 from gnuradio import gr, analog, blocks
 import math
 import redsea
+from user_error import UserError
 
 class blk(gr.hier_block2):
     def __init__(self, samp_rate, mpx_file, sig_file, rds_queue, redsea_fixed_payload, opts):
@@ -84,4 +85,4 @@ class blk(gr.hier_block2):
 
         if is_dull:
             # Oh wow you are not doing anything with the data?
-            raise Exception("Nothing to do with the channel data. Give at least one action!")
+            raise UserError("Nothing to do with the channel data. Give at least one action!")

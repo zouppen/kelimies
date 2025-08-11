@@ -13,6 +13,7 @@ import subprocess
 import numpy as np
 import json
 from sync_exception_block import sync_exception_block
+from user_error import UserError
 
 class blk(sync_exception_block):
     """Redsea RDS decoder integration"""
@@ -36,7 +37,10 @@ class blk(sync_exception_block):
     def exceptional_work(self, input_items, output_items):
         """Copy data to decoder"""
         if self.redsea is None:
-            self.redsea = subprocess.Popen([self.command, "-r", f"{self.rate:.0f}"], bufsize=0, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            try:
+                self.redsea = subprocess.Popen([self.command, "-r", f"{self.rate:.0f}"], bufsize=0, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            except FileNotFoundError as e:
+                raise UserError() from e
 
         # Receive messages
         while True:

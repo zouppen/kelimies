@@ -22,6 +22,7 @@ import json
 import mpx_sink
 from rds_zmq import rds_zmq
 from sync_exception_block import sync_exception_block
+from user_error import UserError
 
 class blk(gr.top_block):
 
@@ -171,4 +172,9 @@ def main(opts=None):
     sync_exception_block.deferred_raise()
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except UserError as ue:
+        e = ue if ue.__cause__ is None else ue.__cause__
+        print(sys.argv[0], ": ", e, sep="", file=sys.stderr)
+        sys.exit(1)

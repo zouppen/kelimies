@@ -74,11 +74,14 @@ class blk(gr.top_block):
         # Connect channelizer outputs
 
         for offset, channelizer in [(0, channelizer_even), (-chan_rate/2, channelizer_odd)]:
+        active_chans = 0
+
             for i in range(chans):
                 freq = chan_to_freq(i, offset)
                 if freq is None:
                     sink = blocks.null_sink(gr.sizeof_gr_complex*1)
                 else:
+                    active_chans += 1
                     mpx_file = None if opts.mpx_pat is None else opts.mpx_pat+pretty_freq(freq)+".wav"
                     sig_file = None if opts.sig_pat is None else opts.sig_pat+pretty_freq(freq)+".wav"
                     sink = mpx_sink.blk(
@@ -91,6 +94,9 @@ class blk(gr.top_block):
                     )
                     self._home_made_blocks.append(sink)
                 self.connect((channelizer, i), (sink, 0))
+
+        if opts.verbose:
+            print(f"Receiving on {active_chans} of total {2*chans} channels", file=sys.stdout)
 
         # Fixed connections
 
@@ -132,6 +138,8 @@ def argument_parser():
         "--redsea-path", dest="redsea_path", type=str, metavar='PATH',
         default="redsea",
         help="Path to redsea executable [default=%(default)r]")
+    parser.add_argument('-v', '--verbose', action='store_true',
+                        help="Verbose output")
     return parser
 
 

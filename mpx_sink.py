@@ -69,6 +69,9 @@ class blk(gr.hier_block2):
             # get garbage-collected, causing a segmentation fault!
 
             short_conv = blocks.float_to_short(1, 2**15)
+
+            # Use RMS for signal power estimate.
+            richard = blocks.rms_cf(0.0001) # Good for 200kHz
             self._rds_decoder = redsea.blk(
                 msg_queue = rds_queue,
                 fixed_payload = redsea_fixed_payload,
@@ -76,6 +79,8 @@ class blk(gr.hier_block2):
                 rate = samp_rate,
                 command = opts.redsea_path,
             )
+            self.connect((skip_garbage,0), (richard, 0))
+            self.connect((richard, 0), (self._rds_decoder, 1))
             self.connect((fm_demod, 0), (short_conv, 0))
             self.connect((short_conv, 0), (self._rds_decoder, 0))
 

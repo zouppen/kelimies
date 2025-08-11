@@ -12,6 +12,7 @@ import select
 import subprocess
 import numpy as np
 import json
+import math
 from sync_exception_block import sync_exception_block
 from user_error import UserError
 
@@ -23,7 +24,7 @@ class blk(sync_exception_block):
         """arguments to this function show up as parameters in GRC"""
         super().__init__(
             name='Redsea',
-            in_sig=[np.int16],
+            in_sig=[np.int16, np.float32],
             out_sig=[]
         )
 
@@ -58,6 +59,7 @@ class blk(sync_exception_block):
             rds = json.loads(self.redsea.stdout.readline())
             rds.update(self.fixed_payload)
             rds['ts'] = self.sample_i / self.rate + self.time_offset
+            rds['rssi'] = 20*math.log10(input_items[1][0])
             self.msg_queue.put_nowait(rds)
 
         # Send data to Redsea

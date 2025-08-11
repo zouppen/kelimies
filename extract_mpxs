@@ -38,14 +38,16 @@ class blk(gr.top_block):
         super().__init__("Baseband to MPX extractor", catch_exceptions=True)
         self.flowgraph_started = threading.Event()
 
-        # Variables
+        # Deciding suitable channel count
 
-        chans = 128
-        samp_rate = chans*chan_rate
-        center_freq = 97.8e6
+        input_rate_int = int(opts.input_rate)
+        chans = input_rate_int // self.CHAN_RATE
+
+        if input_rate_int % self.CHAN_RATE:
+            raise UserError(f"Channel sample rate must be multiple of {self.CHAN_RATE}")
 
         # FIR filter for FM
-        chan_filter = firdes.low_pass(1.0, samp_rate, 1000*opts.deviation, opts.transition)
+        chan_filter = firdes.low_pass(1.0, input_rate_int, opts.deviation, opts.transition)
 
         # RDS messeage queue
         if opts.rds_zmq is None:
@@ -70,7 +72,7 @@ class blk(gr.top_block):
 
         def chan_to_freq(i, offset):
             chan = (i + int(chans/2)) % chans - int(chans/2)
-            freq = self.CHAN_RATE * chan + center_freq + offset
+            freq = self.CHAN_RATE * chan + opts.center_freq + offset
 
             return None if (freq < self.FM_START or freq > self.FM_END) else freq
 
@@ -117,29 +119,38 @@ class blk(gr.top_block):
 def argument_parser():
     description = 'Extracts MPX and signal strength of all broadcast FM channels'
     parser = ArgumentParser(description=description)
+    acts = parser.add_argument_group('actions')
     parser.add_argument(
         "-i", "--input", dest="input_file", type=str, metavar='FILE',
-        default='baseband.sc16q11',
-        help="Set input file name [default=%(default)r]")
-    parser.add_argument(
+        required=True,
+        help="Input file name")
+    acts.add_argument(
         "-m", "--mpx-out", dest="mpx_pat", type=str, metavar='PREFIX',
         help="Produce MPX files with given prefix")
-    parser.add_argument(
+    acts.add_argument(
         "-s", "--sig-out", dest="sig_pat", type=str, metavar='PREFIX',
         help="Produce signal level files with given prefix")
     parser.add_argument(
-        "-D", "--deviation", dest="deviation", type=eng_float, metavar='KHZ',
-        default=eng_notation.num_to_str(float(75)),
-        help="Set FM deviation (+- kHz) [default=%(default)r]")
+        "-D", "--deviation", dest="deviation", type=eng_float, metavar='HZ',
+        default="75k",
+        help="Set FM deviation (+- Hz) [default=%(default)r]")
+    parser.add_argument(
+        "-R", "--input-rate", dest="input_rate", type=eng_float, metavar='HZ',
+        default="25.6M",
+        help="Input sample rate (Hz), must be multiple of 200 kHz [default=%(default)r]")
+    parser.add_argument(
+        "-C", "--center-freq", dest="center_freq", type=eng_float,
+        metavar='HZ', default="97.8M",
+        help="Center frequency of input (MHz) [default=%(default)r]")
     parser.add_argument(
         "-S", "--skip", dest="skip", type=eng_float, metavar='SEC',
-        default=eng_notation.num_to_str(float(0.05)),
+        default="50m",
         help="Skip given number of seconds of input [default=%(default)r]")
     parser.add_argument(
         "-T", "--transition", dest="transition", type=eng_float, metavar='HZ',
         default=eng_notation.num_to_str(float(10000)),
         help="Set channel filter steepness (Hz) [default=%(default)r]")
-    parser.add_argument(
+    acts.add_argument(
         "-r", "--rds-zmq", dest="rds_zmq", type=str, metavar='SOCK',
         help="Decode and publish RDS with ZeroMQ (requires redsea)")
     parser.add_argument(

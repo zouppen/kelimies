@@ -19,6 +19,7 @@ from user_error import UserError
 class blk(sync_exception_block):
     """Redsea RDS decoder integration"""
     DEFAULT_RATE = 171000
+    RSSI_INTERVAL = 0.5 # Power reading max interval (s)
 
     def __init__(self, msg_queue, fixed_payload={}, time_offset=0, rate=DEFAULT_RATE, command="redsea"):
         """arguments to this function show up as parameters in GRC"""
@@ -35,10 +36,21 @@ class blk(sync_exception_block):
         self.time_offset = time_offset
         self.rate = rate
         self.command = command
+        self.rssi_interval_samp = int(rate * self.RSSI_INTERVAL)
+        self.next_rssi_samp = self.rssi_interval_samp
         self.sample_i = 0
 
     def exceptional_work(self, input_items, output_items):
         """Copy data to decoder"""
+        def send_report(o):
+            self.msg_queue.put_nowait(o)
+            self.next_rssi_samp = self.sample_i + self.rssi_interval_samp
+
+        def populate_extras(o):
+            o.update(self.fixed_payload)
+            o['ts'] = self.sample_i / self.rate + self.time_offset
+            o['rssi'] = 20*math.log10(input_items[1][0])
+
         if self.redsea is None:
             try:
                 self.redsea = subprocess.Popen([self.command, "-r", f"{self.rate:.0f}"], bufsize=0, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
@@ -55,12 +67,16 @@ class blk(sync_exception_block):
             if (reading == []):
                 break
 
-            # Decode JSON and add predefined members to the object
+            # Decode RDS JSON and add extra members to the object
             rds = json.loads(self.redsea.stdout.readline())
-            rds.update(self.fixed_payload)
-            rds['ts'] = self.sample_i / self.rate + self.time_offset
-            rds['rssi'] = 20*math.log10(input_items[1][0])
-            self.msg_queue.put_nowait(rds)
+            populate_extras(rds)
+            send_report(rds)
+
+        # Check if we need to output RSSI alone
+        if self.next_rssi_samp <= self.sample_i:
+            report = {}
+            populate_extras(report)
+            send_report(report)
 
         # Send data to Redsea
         self.redsea.stdin.write(input_items[0].tobytes())

@@ -93,12 +93,12 @@ class blk(gr.top_block):
                     mpx_file = None if opts.mpx_pat is None else opts.mpx_pat+pretty_freq(freq)+".wav"
                     sig_file = None if opts.sig_pat is None else opts.sig_pat+pretty_freq(freq)+".wav"
                     sink = mpx_sink.blk(
-                        samp_rate=self.CHAN_RATE,
-                        mpx_file=mpx_file,
-                        sig_file=sig_file,
-                        rds_queue=rds_queue,
+                        samp_rate = self.CHAN_RATE,
+                        mpx_file = mpx_file,
+                        sig_file = sig_file,
+                        rds_queue = rds_queue,
                         redsea_fixed_payload = {'freq': int(freq/1e3)},
-                        opts=opts,
+                        opts = opts,
                     )
                     self._home_made_blocks.append(sink)
                 self.connect((channelizer, i), (sink, 0))

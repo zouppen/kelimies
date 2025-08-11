@@ -26,15 +26,20 @@ from user_error import UserError
 
 class blk(gr.top_block):
 
+    FM_START  =  87500000
+    FM_END    = 108000000
+    CHAN_RATE =    200000
+
+    # bladeRF full scale
+    BLADERF_FULLSCALE = 2048
+
     def __init__(self, opts):
         super().__init__("Baseband to MPX extractor", catch_exceptions=True)
         self.flowgraph_started = threading.Event()
 
         # Variables
 
-        sdr_scale = 2048 # bladeRF specific
         chans = 128
-        chan_rate = 200000
         samp_rate = chans*chan_rate
         center_freq = 97.8e6
 
@@ -55,7 +60,7 @@ class blk(gr.top_block):
         # Blocks
 
         file_source = blocks.file_source(gr.sizeof_short*2, opts.input_file, False, 0, 0)
-        baseband_source = blocks.interleaved_short_to_complex(True, False, sdr_scale)
+        baseband_source = blocks.interleaved_short_to_complex(True, False, self.BLADERF_FULLSCALE)
         freq_shift = blocks.rotator_cc(math.pi/chans)
         channelizer_even = pfb.channelizer_ccf(chans, chan_filter)
         channelizer_odd = pfb.channelizer_ccf(chans, chan_filter)
@@ -64,18 +69,18 @@ class blk(gr.top_block):
 
         def chan_to_freq(i, offset):
             chan = (i + int(chans/2)) % chans - int(chans/2)
-            freq = chan_rate * chan + center_freq + offset
+            freq = self.CHAN_RATE * chan + center_freq + offset
 
-            return None if (freq < 87.5e6 or freq > 108e6) else freq
+            return None if (freq < self.FM_START or freq > self.FM_END) else freq
 
         def pretty_freq(freq):
             return f"{freq/1e6:05.1f}"
 
         # Connect channelizer outputs
 
-        for offset, channelizer in [(0, channelizer_even), (-chan_rate/2, channelizer_odd)]:
         active_chans = 0
 
+        for offset, channelizer in [(0, channelizer_even), (-self.CHAN_RATE/2, channelizer_odd)]:
             for i in range(chans):
                 freq = chan_to_freq(i, offset)
                 if freq is None:
@@ -85,7 +90,7 @@ class blk(gr.top_block):
                     mpx_file = None if opts.mpx_pat is None else opts.mpx_pat+pretty_freq(freq)+".wav"
                     sig_file = None if opts.sig_pat is None else opts.sig_pat+pretty_freq(freq)+".wav"
                     sink = mpx_sink.blk(
-                        samp_rate=chan_rate,
+                        samp_rate=self.CHAN_RATE,
                         mpx_file=mpx_file,
                         sig_file=sig_file,
                         rds_queue=rds_queue,

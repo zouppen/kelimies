@@ -50,10 +50,10 @@ class blk(gr.top_block):
         chan_filter = firdes.low_pass(1.0, input_rate_int, opts.deviation, opts.transition)
 
         # RDS messeage queue
-        if opts.rds_zmq is None:
+        if opts.rds_zmq is None and opts.out_file is None:
             rds_queue = None
         else:
-            handler = rds_zmq(opts.rds_zmq)
+            handler = rds_zmq(opts.rds_zmq, opts.out_file)
             handler.start()
             rds_queue = handler.queue
 
@@ -147,7 +147,10 @@ def argument_parser():
         help="Set channel filter steepness (Hz) [default=%(default)r]")
     acts.add_argument(
         "-r", "--rds-zmq", dest="rds_zmq", type=str, metavar='SOCK',
-        help="Decode and publish RDS with ZeroMQ (requires redsea)")
+        help="Decode and publish RDS JSON with ZeroMQ (requires redsea)")
+    acts.add_argument(
+        "-o", "--out", dest="out_file", type=str, metavar='FILE',
+        help="Write decoded RDS JSON to a file (requires redsea)")
     parser.add_argument(
         "-t", "--start-time", dest="time_offset", type=eng_float,
         metavar='SEC', default=0,

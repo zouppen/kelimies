@@ -124,7 +124,7 @@ def argument_parser():
         help="Input file name")
     acts.add_argument(
         "-m", "--qam-out", dest="qam_pat", type=str, metavar='PREFIX',
-        help="Produce QAM file with given prefix. Left channel has quadrature (MPX) and right channel has amplitude.")
+        help="Produce QAM files with given prefix. Left channel has quadrature (MPX) and right channel has amplitude.")
     parser.add_argument(
         "-D", "--deviation", dest="deviation", type=eng_float, metavar='HZ',
         default="75k",

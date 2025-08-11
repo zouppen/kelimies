@@ -72,6 +72,7 @@ class blk(gr.hier_block2):
             self._rds_decoder = redsea.blk(
                 msg_queue = rds_queue,
                 fixed_payload = redsea_fixed_payload,
+                time_offset = opts.time_offset,
                 rate = samp_rate,
                 command = opts.redsea_path,
             )

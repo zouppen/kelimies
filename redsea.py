@@ -19,7 +19,7 @@ class blk(sync_exception_block):
     """Redsea RDS decoder integration"""
     DEFAULT_RATE = 171000
 
-    def __init__(self, msg_queue, fixed_payload={}, rate=DEFAULT_RATE, command="redsea"):
+    def __init__(self, msg_queue, fixed_payload={}, time_offset=0, rate=DEFAULT_RATE, command="redsea"):
         """arguments to this function show up as parameters in GRC"""
         super().__init__(
             name='Redsea',
@@ -31,8 +31,10 @@ class blk(sync_exception_block):
         self.redsea = None
         self.msg_queue = msg_queue
         self.fixed_payload = fixed_payload
+        self.time_offset = time_offset
         self.rate = rate
         self.command = command
+        self.sample_i = 0
 
     def exceptional_work(self, input_items, output_items):
         """Copy data to decoder"""
@@ -55,10 +57,14 @@ class blk(sync_exception_block):
             # Decode JSON and add predefined members to the object
             rds = json.loads(self.redsea.stdout.readline())
             rds.update(self.fixed_payload)
+            rds['ts'] = self.sample_i / self.rate + self.time_offset
             self.msg_queue.put_nowait(rds)
 
         # Send data to Redsea
         self.redsea.stdin.write(input_items[0].tobytes())
+
+        # Sample index is used to calculate the original time
+        self.sample_i += len(input_items[0])
 
         # Report consumed items
         return len(input_items[0])

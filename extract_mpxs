@@ -153,6 +153,10 @@ def argument_parser():
     acts.add_argument(
         "-r", "--rds-zmq", dest="rds_zmq", type=str, metavar='SOCK',
         help="Decode and publish RDS with ZeroMQ (requires redsea)")
+    acts.add_argument(
+        "-t", "--start-time", dest="time_offset", type=eng_float,
+        metavar='SEC', default=0,
+        help="Recording start timestamp (used in output) [default=%(default)r]")
     parser.add_argument(
         "--redsea-path", dest="redsea_path", type=str, metavar='PATH',
         default="redsea",

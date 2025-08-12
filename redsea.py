@@ -49,7 +49,7 @@ class blk(sync_exception_block):
         def populate_extras(o):
             o.update(self.fixed_payload)
             o['ts'] = self.sample_i / self.rate + self.time_offset
-            o['rssi'] = 20*math.log10(input_items[1][0])
+            o['rssi'] = int(2000*math.log10(input_items[1][0]))/100
 
         if self.redsea is None:
             try:
